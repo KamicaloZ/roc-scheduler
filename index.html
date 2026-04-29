@@ -1122,14 +1122,29 @@ async function deleteReservation() {
 
   const canDel = S.isAdmin || res.team === getMyTeam();
   if (!canDel) { toast('You can only delete your own reservations', 'error'); return; }
-  if (!confirm('Delete this reservation?')) return;
+
+  // Two-tap confirm (Teams iframes block window.confirm)
+  const btn = document.getElementById('resBtnDelete');
+  if (btn.dataset.confirming !== 'yes') {
+    btn.dataset.confirming = 'yes';
+    btn.textContent = '⚠ Tap again to confirm';
+    btn.style.background = '#b91c1c';
+    setTimeout(() => {
+      btn.dataset.confirming = '';
+      btn.textContent = 'Delete';
+      btn.style.background = '';
+    }, 3500);
+    return;
+  }
+  btn.dataset.confirming = '';
+  btn.textContent = 'Delete';
+  btn.style.background = '';
 
   try {
     if (CONFIG.storageMode === 'sharepoint') await spDelete(res.id);
     S.reservations = S.reservations.filter(r => r.id !== S.editingId);
     persistReservations();
     closeModal('resOverlay');
-    closeModal('viewOverlay');
     render();
     toast('Reservation deleted', 'success');
   } catch (e) {
@@ -1182,7 +1197,23 @@ async function deleteFromView() {
 
   const canDel = S.isAdmin || res.team === getMyTeam();
   if (!canDel) { toast('You can only delete your own reservations', 'error'); return; }
-  if (!confirm('Delete this reservation?')) return;
+
+  // Two-tap confirm (Teams iframes block window.confirm)
+  const btn = document.getElementById('viewBtnDelete');
+  if (btn.dataset.confirming !== 'yes') {
+    btn.dataset.confirming = 'yes';
+    btn.textContent = '⚠ Tap again to confirm';
+    btn.style.background = '#b91c1c';
+    setTimeout(() => {
+      btn.dataset.confirming = '';
+      btn.textContent = 'Delete';
+      btn.style.background = '';
+    }, 3500);
+    return;
+  }
+  btn.dataset.confirming = '';
+  btn.textContent = 'Delete';
+  btn.style.background = '';
 
   try {
     if (CONFIG.storageMode === 'sharepoint') await spDelete(res.id);
@@ -1303,7 +1334,10 @@ function setMyTeam(t)   { sessionStorage.setItem('roc_myteam', t); }
 
 function closeModal(id) {
   document.getElementById(id).style.display = 'none';
-  S.editingId  = null;
+  // NOTE: S.editingId is intentionally NOT cleared here — openEditModal
+  // calls closeModal('viewOverlay') mid-flight and must keep its editingId.
+  // State is reset explicitly in openNewModal and after save/delete.
+  if (id === 'resOverlay') S.editingId = null;
 }
 
 function overlayClick(e, id) {
