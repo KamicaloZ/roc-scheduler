@@ -1,0 +1,1395 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ROC Workstation Scheduler</title>
+<style>
+/* ───────────────────────────────────────────────────────────
+   ROOT & RESET
+─────────────────────────────────────────────────────────── */
+:root {
+  --bg:          #0d1117;
+  --bg-card:     #161b22;
+  --bg-cell:     #13192a;
+  --bg-hover:    #1c2540;
+  --border:      #30363d;
+  --border-hr:   #21262d;
+  --text:        #e6edf3;
+  --text-muted:  #7d8590;
+  --text-dim:    #484f58;
+  --accent:      #2d6cdf;
+  --accent-hover:#3b7de8;
+  --red:         #f85149;
+  --green:       #3fb950;
+  --amber:       #d29922;
+  --slot-h:      38px;
+  --header-h:    52px;
+  --time-w:      64px;
+  --radius:      8px;
+}
+
+*  { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: -apple-system, 'Segoe UI', system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  font-size: 14px;
+}
+button { cursor: pointer; font-family: inherit; font-size: 13px; }
+select, input, textarea {
+  font-family: inherit;
+  font-size: 14px;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 7px 10px;
+  width: 100%;
+  transition: border-color 0.15s;
+}
+select:focus, input:focus, textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(45,108,223,0.15);
+}
+option { background: #1c2333; }
+
+/* ───────────────────────────────────────────────────────────
+   TOP NAV BAR
+─────────────────────────────────────────────────────────── */
+.navbar {
+  background: var(--bg-card);
+  border-bottom: 1px solid var(--border);
+  padding: 0 20px;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  position: sticky;
+  top: 0;
+  z-index: 50;
+}
+.navbar-brand {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+  flex: 1;
+  min-width: 0;
+}
+.navbar-brand h1 {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.navbar-brand span {
+  font-size: 11px;
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.date-nav { display: flex; align-items: center; gap: 6px; }
+.date-nav .date-label {
+  font-weight: 600;
+  font-size: 13px;
+  min-width: 200px;
+  text-align: center;
+  color: var(--text);
+}
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 12px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--text);
+  font-weight: 500;
+  transition: all 0.15s;
+  white-space: nowrap;
+}
+.btn:hover { border-color: var(--accent); color: var(--accent); background: rgba(45,108,223,0.08); }
+.btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn-primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); color: #fff; }
+.btn-danger { background: var(--red); border-color: var(--red); color: #fff; }
+.btn-danger:hover { background: #e03e39; border-color: #e03e39; color: #fff; }
+.btn-amber { background: var(--amber); border-color: var(--amber); color: #000; }
+.btn-sm { padding: 4px 9px; font-size: 12px; }
+
+.admin-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: rgba(210,153,34,0.18);
+  border: 1px solid rgba(210,153,34,0.4);
+  color: var(--amber);
+  padding: 4px 10px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+/* ───────────────────────────────────────────────────────────
+   SUBBAR (legend + quick actions)
+─────────────────────────────────────────────────────────── */
+.subbar {
+  background: var(--bg-card);
+  border-bottom: 1px solid var(--border-hr);
+  padding: 8px 20px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.legend { display: flex; gap: 10px; flex-wrap: wrap; flex: 1; }
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.legend-chip {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+.admin-panel-strip {
+  background: rgba(210,153,34,0.08);
+  border-bottom: 1px solid rgba(210,153,34,0.25);
+  padding: 8px 20px;
+  display: none;
+  align-items: center;
+  gap: 10px;
+  font-size: 12.5px;
+  color: var(--amber);
+}
+.admin-panel-strip.visible { display: flex; }
+.admin-panel-strip strong { font-weight: 700; }
+
+/* ───────────────────────────────────────────────────────────
+   SCHEDULE GRID
+─────────────────────────────────────────────────────────── */
+.schedule-scroll {
+  overflow: auto;
+  padding: 16px 12px 40px;
+}
+.schedule-grid {
+  display: flex;
+  min-width: 660px;
+  user-select: none;
+}
+
+/* Time column */
+.time-col {
+  width: var(--time-w);
+  flex-shrink: 0;
+  padding-top: var(--header-h);
+}
+.time-tick {
+  height: var(--slot-h);
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  padding-right: 10px;
+  padding-top: 0;
+  font-size: 11px;
+  color: var(--text-dim);
+  position: relative;
+  top: -7px;
+}
+.time-tick.major { color: var(--text-muted); font-weight: 600; font-size: 11.5px; }
+
+/* Workstation column */
+.ws-col {
+  flex: 1;
+  min-width: 110px;
+  position: relative;
+}
+.ws-header {
+  height: var(--header-h);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12.5px;
+  font-weight: 700;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius) var(--radius) 0 0;
+  margin: 0 2px;
+  text-align: center;
+  padding: 6px 4px;
+  line-height: 1.3;
+  color: var(--text);
+}
+.ws-body {
+  position: relative;
+  margin: 0 2px;
+  border-left: 1px solid var(--border);
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  border-radius: 0 0 var(--radius) var(--radius);
+  overflow: hidden;
+}
+
+/* Slot cells */
+.slot {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: var(--slot-h);
+  border-bottom: 1px solid rgba(48,54,61,0.5);
+  cursor: pointer;
+  transition: background 0.1s;
+  background: var(--bg-cell);
+}
+.slot.hour-start { border-bottom: 1px solid var(--border); }
+.slot.major-hour { background: rgba(22,27,34,0.6); }
+.slot:hover { background: var(--bg-hover); }
+
+/* Reservation blocks */
+.res-block {
+  position: absolute;
+  left: 3px;
+  right: 3px;
+  border-radius: 5px;
+  padding: 3px 6px;
+  cursor: pointer;
+  overflow: hidden;
+  z-index: 10;
+  border: 1.5px solid rgba(255,255,255,0.12);
+  box-shadow: 0 2px 6px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.08);
+  transition: transform 0.12s, box-shadow 0.12s;
+}
+.res-block:hover {
+  transform: scaleX(0.97);
+  box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+  border-color: rgba(255,255,255,0.25);
+}
+.res-block .rb-team {
+  font-weight: 700;
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: rgba(255,255,255,0.95);
+}
+.res-block .rb-time {
+  font-size: 10.5px;
+  color: rgba(255,255,255,0.72);
+  white-space: nowrap;
+}
+.res-block .rb-notes {
+  font-size: 10px;
+  color: rgba(255,255,255,0.55);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 1px;
+}
+.res-block.mine {
+  border-color: rgba(255,255,255,0.35) !important;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,255,255,0.12);
+}
+
+/* Current time indicator */
+.now-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--red);
+  z-index: 20;
+  pointer-events: none;
+}
+.now-line::before {
+  content: '';
+  position: absolute;
+  left: -5px;
+  top: -4px;
+  width: 10px;
+  height: 10px;
+  background: var(--red);
+  border-radius: 50%;
+  box-shadow: 0 0 6px rgba(248,81,73,0.7);
+}
+
+/* ───────────────────────────────────────────────────────────
+   MODAL
+─────────────────────────────────────────────────────────── */
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.72);
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  backdrop-filter: blur(2px);
+}
+.modal {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  width: 100%;
+  max-width: 460px;
+  padding: 22px 24px 20px;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.6);
+}
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 18px;
+}
+.modal-header h2 { font-size: 16px; font-weight: 700; }
+.modal-close {
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  font-size: 20px;
+  line-height: 1;
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+.modal-close:hover { background: rgba(255,255,255,0.08); color: var(--text); }
+.form-group { margin-bottom: 13px; }
+.form-label {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+  margin-bottom: 5px;
+}
+.form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.form-hint { font-size: 11px; color: var(--text-dim); margin-top: 3px; }
+.alert {
+  padding: 9px 12px;
+  border-radius: 6px;
+  font-size: 13px;
+  margin-bottom: 13px;
+  display: none;
+}
+.alert-error { background: rgba(248,81,73,0.12); border: 1px solid rgba(248,81,73,0.35); color: #fca5a5; }
+.modal-footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: flex-end;
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border-hr);
+}
+.modal-footer .spacer { flex: 1; }
+
+/* Reservation detail view (read-only) */
+.res-detail { padding: 4px 0; }
+.res-detail .rd-row {
+  display: flex;
+  gap: 10px;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--border-hr);
+  font-size: 13px;
+}
+.res-detail .rd-row:last-child { border-bottom: none; }
+.res-detail .rd-label { width: 90px; flex-shrink: 0; color: var(--text-muted); font-size: 12px; font-weight: 600; }
+.res-detail .rd-value { color: var(--text); }
+.team-swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  vertical-align: middle;
+  margin-right: 5px;
+}
+
+/* ───────────────────────────────────────────────────────────
+   TOAST
+─────────────────────────────────────────────────────────── */
+.toast {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 11px 16px;
+  font-size: 13px;
+  z-index: 200;
+  transform: translateY(80px);
+  opacity: 0;
+  transition: all 0.25s cubic-bezier(0.34,1.56,0.64,1);
+  max-width: 280px;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+  pointer-events: none;
+}
+.toast.show { transform: translateY(0); opacity: 1; }
+.toast.success { border-color: var(--green); }
+.toast.error   { border-color: var(--red); }
+
+/* ───────────────────────────────────────────────────────────
+   EMPTY STATE
+─────────────────────────────────────────────────────────── */
+.empty-hint {
+  text-align: center;
+  padding: 20px;
+  color: var(--text-dim);
+  font-size: 12px;
+  pointer-events: none;
+}
+
+/* ───────────────────────────────────────────────────────────
+   PRINT
+─────────────────────────────────────────────────────────── */
+@media print {
+  .navbar, .subbar, .admin-panel-strip, .toast { display: none !important; }
+  .schedule-scroll { padding: 0; overflow: visible; }
+  .schedule-grid { min-width: unset; }
+  body { background: #fff; color: #000; }
+  .ws-header { background: #eee; color: #000; border-color: #ccc; }
+  .slot { background: #fafafa; border-color: #ddd; }
+  .res-block { box-shadow: none !important; border: 1.5px solid rgba(0,0,0,0.2) !important; }
+}
+
+/* ───────────────────────────────────────────────────────────
+   RESPONSIVE
+─────────────────────────────────────────────────────────── */
+@media (max-width: 680px) {
+  .date-nav .date-label { min-width: 140px; font-size: 12px; }
+  .navbar-brand span { display: none; }
+  .navbar { gap: 8px; padding: 0 12px; }
+}
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════════════════════ TOP NAV ═══════════════════════════════════ -->
+<nav class="navbar">
+  <div class="navbar-brand">
+    <h1>ROC Workstation Scheduler</h1>
+    <span>Remote Operations Center — Console Booking System</span>
+  </div>
+
+  <div class="date-nav">
+    <button class="btn btn-sm" onclick="changeDay(-1)" title="Previous day">◀</button>
+    <div class="date-label" id="dateLabel"></div>
+    <button class="btn btn-sm" onclick="changeDay(1)"  title="Next day">▶</button>
+    <button class="btn btn-sm" onclick="goToday()">Today</button>
+  </div>
+
+  <div style="display:flex;gap:8px;align-items:center;">
+    <span class="admin-badge" id="adminBadge" style="display:none">⚙ Admin</span>
+    <button class="btn btn-primary btn-sm" onclick="openNewModal()">＋ Reserve</button>
+    <button class="btn btn-sm" id="adminToggleBtn" onclick="handleAdminToggle()">Admin Login</button>
+  </div>
+</nav>
+
+<!-- ═══════════════════════════════ LEGEND / SUBBAR ══════════════════════════════ -->
+<div class="subbar">
+  <div class="legend" id="legend"></div>
+  <button class="btn btn-sm" onclick="scrollToNow()" title="Jump to current time">⏱ Now</button>
+</div>
+
+<!-- ═══════════════════════════════ ADMIN STRIP ══════════════════════════════════ -->
+<div class="admin-panel-strip" id="adminStrip">
+  <strong>⚙ Admin Mode</strong> — You can edit or delete any team's reservation.
+  <div style="flex:1"></div>
+  <button class="btn btn-sm" onclick="exportCSV()">↓ Export CSV</button>
+  <button class="btn btn-sm" onclick="window.print()">🖨 Print</button>
+</div>
+
+<!-- ═══════════════════════════════ SCHEDULE ════════════════════════════════════ -->
+<div class="schedule-scroll" id="scheduleScroll">
+  <div class="schedule-grid" id="scheduleGrid">
+    <div class="time-col" id="timeCol"></div>
+    <!-- workstation columns injected by JS -->
+  </div>
+</div>
+
+<!-- ═════════════════════════ RESERVATION MODAL ════════════════════════════════ -->
+<div class="overlay" id="resOverlay" style="display:none" onclick="overlayClick(event,'resOverlay')">
+  <div class="modal" onclick="event.stopPropagation()">
+    <div class="modal-header">
+      <h2 id="resModalTitle">New Reservation</h2>
+      <button class="modal-close" onclick="closeModal('resOverlay')">✕</button>
+    </div>
+
+    <div class="alert alert-error" id="resError"></div>
+
+    <div class="form-group">
+      <label class="form-label">Your Team</label>
+      <select id="fTeam">
+        <option value="">— Select team —</option>
+      </select>
+    </div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Console / Workstation</label>
+        <select id="fWS">
+          <option value="">— Select —</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Date</label>
+        <input type="date" id="fDate">
+      </div>
+    </div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Start Time</label>
+        <select id="fStart"></select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">End Time</label>
+        <select id="fEnd"></select>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">Notes <span style="font-weight:400;text-transform:none;letter-spacing:0">(optional)</span></label>
+      <textarea id="fNotes" rows="2" placeholder="Operator name, shift details, machine ID…"></textarea>
+    </div>
+
+    <p class="form-hint" id="teamHint"></p>
+
+    <div class="modal-footer">
+      <button class="btn btn-danger btn-sm" id="resBtnDelete" style="display:none" onclick="deleteReservation()">Delete</button>
+      <div class="spacer"></div>
+      <button class="btn" onclick="closeModal('resOverlay')">Cancel</button>
+      <button class="btn btn-primary" id="resBtnSave" onclick="saveReservation()">Save Reservation</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════ VIEW RESERVATION MODAL ═══════════════════════════ -->
+<div class="overlay" id="viewOverlay" style="display:none" onclick="overlayClick(event,'viewOverlay')">
+  <div class="modal" onclick="event.stopPropagation()">
+    <div class="modal-header">
+      <h2>Reservation Details</h2>
+      <button class="modal-close" onclick="closeModal('viewOverlay')">✕</button>
+    </div>
+    <div class="res-detail" id="viewDetail"></div>
+    <div class="modal-footer">
+      <button class="btn btn-danger btn-sm" id="viewBtnDelete" style="display:none" onclick="deleteFromView()">Delete</button>
+      <div class="spacer"></div>
+      <button class="btn" onclick="closeModal('viewOverlay')">Close</button>
+      <button class="btn btn-primary btn-sm" id="viewBtnEdit" style="display:none" onclick="editFromView()">Edit</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════ ADMIN LOGIN MODAL ═════════════════════════════ -->
+<div class="overlay" id="adminOverlay" style="display:none" onclick="overlayClick(event,'adminOverlay')">
+  <div class="modal" style="max-width:360px" onclick="event.stopPropagation()">
+    <div class="modal-header">
+      <h2>Admin Login</h2>
+      <button class="modal-close" onclick="closeModal('adminOverlay')">✕</button>
+    </div>
+    <div class="alert alert-error" id="adminError"></div>
+    <div class="form-group">
+      <label class="form-label">Admin PIN</label>
+      <input type="password" id="adminPinInput" placeholder="Enter PIN"
+             onkeydown="if(event.key==='Enter') submitAdminPin()">
+    </div>
+    <div class="modal-footer">
+      <div class="spacer"></div>
+      <button class="btn" onclick="closeModal('adminOverlay')">Cancel</button>
+      <button class="btn btn-primary" onclick="submitAdminPin()">Login</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════ TOAST ═══════════════════════════════════════ -->
+<div class="toast" id="toast"></div>
+
+<!-- ═══════════════════════════════ SCRIPT ══════════════════════════════════════ -->
+<script>
+/* ═══════════════════════════════════════════════════════════════════════════════
+   ██████╗  ██████╗  ██████╗    ███████╗ ██████╗ ██╗  ██╗███████╗██████╗ ██╗   ██╗██╗     ███████╗██████╗
+   ██╔══██╗██╔═══██╗██╔════╝    ██╔════╝██╔════╝ ██║  ██║██╔════╝██╔══██╗██║   ██║██║     ██╔════╝██╔══██╗
+   ██████╔╝██║   ██║██║         ███████╗██║      ███████║█████╗  ██║  ██║██║   ██║██║     █████╗  ██████╔╝
+   ██╔══██╗██║   ██║██║         ╚════██║██║      ██╔══██║██╔══╝  ██║  ██║██║   ██║██║     ██╔══╝  ██╔══██╗
+   ██║  ██║╚██████╔╝╚██████╗    ███████║╚██████╗ ██║  ██║███████╗██████╔╝╚██████╔╝███████╗███████╗██║  ██║
+   ╚═╝  ╚═╝ ╚═════╝  ╚═════╝    ╚══════╝ ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═════╝  ╚═════╝ ╚══════╝╚══════╝╚═╝  ╚═╝
+   ROC Workstation Scheduler  ·  v1.0
+   ════════════════════════════════════════════════════════════════════════════════ */
+
+// ═══════════════════════════════════════════════════════════
+//  ① CONFIGURATION  ← Edit these to customise
+// ═══════════════════════════════════════════════════════════
+
+const CONFIG = {
+  // ── Admin ──────────────────────────────────────────────
+  // Change this PIN before deploying!
+  adminPin: '4321',
+
+  // ── Storage ────────────────────────────────────────────
+  // 'local'       = localStorage (single browser, good for testing)
+  // 'sharepoint'  = SharePoint List REST API (multi-user, recommended for production)
+  storageMode: 'local',
+
+  // ── SharePoint Settings (only used when storageMode = 'sharepoint') ──
+  // 1. Create a SharePoint List named 'ROCSchedule' with these columns:
+  //    Team (Single line)  |  Workstation (Number)  |  ResDate (Single line)
+  //    StartSlot (Number)  |  EndSlot (Number)       |  Notes (Multi-line)
+  //    CreatedByTeam (Single line)
+  // 2. Set this to your SharePoint site URL:
+  sharePointSiteUrl: 'https://YOURTENANT.sharepoint.com/sites/YOURSITE',
+  sharePointListName: 'ROCSchedule',
+};
+
+// ── Teams (add/remove freely) ──────────────────────────────
+const TEAMS = [
+  { id: 'wheel-loader',  name: 'Wheel Loader',             color: '#22c55e' },
+  { id: 'dozer',         name: 'Dozer',                    color: '#3b82f6' },
+  { id: 'compactor',     name: 'Compactor',                color: '#f97316' },
+  { id: 'adt',           name: 'Articulating Dump Truck',  color: '#a855f7' },
+  { id: 'awt',           name: 'Articulating Water Truck', color: '#0ea5e9' },
+  // { id: 'grader', name: 'Motor Grader', color: '#ec4899' },  ← example of adding a team
+];
+
+// ── Workstations (add/remove freely) ──────────────────────
+const WORKSTATIONS = [
+  { id: 1, name: 'Console 1' },
+  { id: 2, name: 'Console 2' },
+  { id: 3, name: 'Console 3' },
+  { id: 4, name: 'Console 4' },
+  { id: 5, name: 'Console 5' },
+  // { id: 6, name: 'Console 6' },  ← example of adding a workstation
+];
+
+const SLOT_H = 38;  // px — must match --slot-h CSS var
+
+// ═══════════════════════════════════════════════════════════
+//  ② STATE
+// ═══════════════════════════════════════════════════════════
+
+const S = {
+  currentDate:  new Date(),
+  reservations: [],
+  isAdmin:      false,
+  editingId:    null,
+  viewingId:    null,
+};
+
+// ═══════════════════════════════════════════════════════════
+//  ③ TIME HELPERS
+// ═══════════════════════════════════════════════════════════
+
+function slotToTime(s) {
+  if (s === 48) return '24:00';
+  const h = String(Math.floor(s / 2)).padStart(2, '0');
+  const m = s % 2 === 0 ? '00' : '30';
+  return `${h}:${m}`;
+}
+
+function timeToSlot(hhmm) {
+  const [h, m] = hhmm.split(':').map(Number);
+  return h * 2 + (m >= 30 ? 1 : 0);
+}
+
+function dateKey(d) {
+  return d instanceof Date
+    ? d.toISOString().slice(0, 10)
+    : d;
+}
+
+function currentDateKey() { return dateKey(S.currentDate); }
+
+function isToday(d) { return dateKey(d) === dateKey(new Date()); }
+
+function formatDisplayDate(d) {
+  return d.toLocaleDateString('en-US', {
+    weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
+  });
+}
+
+function uid() {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+}
+
+// ═══════════════════════════════════════════════════════════
+//  ④ STORAGE  (localStorage + SharePoint stub)
+// ═══════════════════════════════════════════════════════════
+
+const STORE_KEY = 'roc_sched_v1';
+
+async function loadReservations() {
+  if (CONFIG.storageMode === 'sharepoint') {
+    await spFetch();
+  } else {
+    const raw = localStorage.getItem(STORE_KEY);
+    S.reservations = raw ? JSON.parse(raw) : sampleData();
+  }
+}
+
+function persistReservations() {
+  if (CONFIG.storageMode === 'local') {
+    localStorage.setItem(STORE_KEY, JSON.stringify(S.reservations));
+  }
+  // SharePoint saves are handled per-operation in the stubs below
+}
+
+// ── SharePoint REST stubs ─────────────────────────────────
+// These are complete, ready-to-use once you set CONFIG.sharePointSiteUrl.
+// The app uses SharePoint's built-in digest/auth when running inside SharePoint/Teams.
+
+async function spFetch() {
+  const url = `${CONFIG.sharePointSiteUrl}/_api/web/lists/getbytitle('${CONFIG.sharePointListName}')/items`
+            + `?$select=Id,Team,Workstation,ResDate,StartSlot,EndSlot,Notes,CreatedByTeam&$top=1000`;
+  try {
+    const r = await fetch(url, { headers: { Accept: 'application/json;odata=nometadata' }, credentials: 'include' });
+    const d = await r.json();
+    S.reservations = d.value.map(item => ({
+      id:          String(item.Id),
+      team:        item.Team,
+      workstation: item.Workstation,
+      date:        item.ResDate,
+      startSlot:   item.StartSlot,
+      endSlot:     item.EndSlot,
+      notes:       item.Notes || '',
+      createdBy:   item.CreatedByTeam,
+    }));
+  } catch (e) {
+    console.error('SharePoint load error', e);
+    toast('SharePoint unavailable — using local cache', 'error');
+    const raw = localStorage.getItem(STORE_KEY);
+    S.reservations = raw ? JSON.parse(raw) : [];
+  }
+}
+
+async function spCreate(res) {
+  const digest = await getDigest();
+  const url = `${CONFIG.sharePointSiteUrl}/_api/web/lists/getbytitle('${CONFIG.sharePointListName}')/items`;
+  const body = JSON.stringify({
+    __metadata: { type: `SP.Data.${CONFIG.sharePointListName}ListItem` },
+    Team: res.team, Workstation: res.workstation, ResDate: res.date,
+    StartSlot: res.startSlot, EndSlot: res.endSlot, Notes: res.notes,
+    CreatedByTeam: res.createdBy,
+  });
+  const r = await fetch(url, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { Accept: 'application/json;odata=nometadata', 'Content-Type': 'application/json;odata=nometadata', 'X-RequestDigest': digest },
+    body,
+  });
+  const d = await r.json();
+  res.id = String(d.Id);
+  return res;
+}
+
+async function spUpdate(res) {
+  const digest = await getDigest();
+  const url = `${CONFIG.sharePointSiteUrl}/_api/web/lists/getbytitle('${CONFIG.sharePointListName}')/items(${res.id})`;
+  await fetch(url, {
+    method: 'PATCH',
+    credentials: 'include',
+    headers: { Accept: 'application/json;odata=nometadata', 'Content-Type': 'application/json;odata=nometadata', 'X-RequestDigest': digest, 'IF-MATCH': '*', 'X-HTTP-Method': 'MERGE' },
+    body: JSON.stringify({ Team: res.team, Workstation: res.workstation, ResDate: res.date, StartSlot: res.startSlot, EndSlot: res.endSlot, Notes: res.notes }),
+  });
+}
+
+async function spDelete(id) {
+  const digest = await getDigest();
+  const url = `${CONFIG.sharePointSiteUrl}/_api/web/lists/getbytitle('${CONFIG.sharePointListName}')/items(${id})`;
+  await fetch(url, {
+    method: 'DELETE',
+    credentials: 'include',
+    headers: { Accept: 'application/json;odata=nometadata', 'X-RequestDigest': digest, 'IF-MATCH': '*', 'X-HTTP-Method': 'DELETE' },
+  });
+}
+
+async function getDigest() {
+  const r = await fetch(`${CONFIG.sharePointSiteUrl}/_api/contextinfo`, {
+    method: 'POST', credentials: 'include',
+    headers: { Accept: 'application/json;odata=nometadata' },
+  });
+  const d = await r.json();
+  return d.FormDigestValue;
+}
+
+// ── Sample data for first-run demo ────────────────────────
+function sampleData() {
+  const today = dateKey(new Date());
+  return [
+    { id: uid(), team: 'wheel-loader', workstation: 1, date: today, startSlot: 14, endSlot: 18, notes: 'Morning shift operator: J. Rivera', createdBy: 'wheel-loader', createdAt: new Date().toISOString() },
+    { id: uid(), team: 'dozer',        workstation: 2, date: today, startSlot: 16, endSlot: 22, notes: '', createdBy: 'dozer', createdAt: new Date().toISOString() },
+    { id: uid(), team: 'compactor',    workstation: 3, date: today, startSlot: 20, endSlot: 26, notes: 'Site B compaction run', createdBy: 'compactor', createdAt: new Date().toISOString() },
+    { id: uid(), team: 'adt',          workstation: 1, date: today, startSlot: 28, endSlot: 32, notes: '', createdBy: 'adt', createdAt: new Date().toISOString() },
+    { id: uid(), team: 'awt',          workstation: 4, date: today, startSlot: 18, endSlot: 24, notes: 'Dust suppression — Grid 4', createdBy: 'awt', createdAt: new Date().toISOString() },
+  ];
+}
+
+// ═══════════════════════════════════════════════════════════
+//  ⑤ CONFLICT DETECTION
+// ═══════════════════════════════════════════════════════════
+
+function hasConflict(date, ws, start, end, excludeId = null) {
+  return S.reservations.some(r =>
+    r.id       !== excludeId &&
+    r.date     === date &&
+    r.workstation === ws &&
+    start < r.endSlot && end > r.startSlot
+  );
+}
+
+// ═══════════════════════════════════════════════════════════
+//  ⑥ RENDER
+// ═══════════════════════════════════════════════════════════
+
+function render() {
+  renderNavDate();
+  renderTimeColumn();
+  renderWorkstationColumns();
+  renderCurrentTimeLine();
+  document.getElementById('adminStrip').classList.toggle('visible', S.isAdmin);
+  document.getElementById('adminBadge').style.display = S.isAdmin ? 'inline-flex' : 'none';
+  document.getElementById('adminToggleBtn').textContent = S.isAdmin ? 'Exit Admin' : 'Admin Login';
+}
+
+function renderNavDate() {
+  const lbl = document.getElementById('dateLabel');
+  lbl.textContent = formatDisplayDate(S.currentDate);
+  if (isToday(S.currentDate)) lbl.style.color = '#3fb950';
+  else lbl.style.color = '';
+}
+
+function renderTimeColumn() {
+  const col = document.getElementById('timeCol');
+  let h = '';
+  for (let i = 0; i < 48; i++) {
+    const isMajor = i % 2 === 0;
+    h += `<div class="time-tick ${isMajor ? 'major' : ''}">${isMajor ? slotToTime(i) : ''}</div>`;
+  }
+  col.innerHTML = h;
+}
+
+function renderWorkstationColumns() {
+  const grid = document.getElementById('scheduleGrid');
+  grid.querySelectorAll('.ws-col').forEach(e => e.remove());
+
+  const dk = currentDateKey();
+  const myTeam = getMyTeam();
+
+  WORKSTATIONS.forEach(ws => {
+    const col = document.createElement('div');
+    col.className = 'ws-col';
+    col.dataset.ws = ws.id;
+
+    // Header
+    const hdr = document.createElement('div');
+    hdr.className = 'ws-header';
+    hdr.textContent = ws.name;
+    col.appendChild(hdr);
+
+    // Body
+    const body = document.createElement('div');
+    body.className = 'ws-body';
+    body.style.height = (48 * SLOT_H) + 'px';
+
+    // Slot cells
+    for (let i = 0; i < 48; i++) {
+      const slot = document.createElement('div');
+      slot.className = 'slot' + (i % 2 === 0 ? ' hour-start' : '');
+      slot.style.cssText = `top:${i * SLOT_H}px`;
+      slot.title = slotToTime(i);
+      slot.onclick = () => openNewModal(ws.id, i);
+      body.appendChild(slot);
+    }
+
+    // Reservation blocks
+    const wsRes = S.reservations.filter(r => r.date === dk && r.workstation === ws.id);
+    wsRes.forEach(res => {
+      const team = TEAMS.find(t => t.id === res.team);
+      const color = team ? team.color : '#64748b';
+      const isMine = res.team === myTeam;
+
+      const block = document.createElement('div');
+      block.className = 'res-block' + (isMine ? ' mine' : '');
+      block.style.cssText = `
+        top: ${res.startSlot * SLOT_H + 2}px;
+        height: ${(res.endSlot - res.startSlot) * SLOT_H - 4}px;
+        background: ${color}cc;
+      `;
+      if (isMine) block.style.borderColor = color;
+
+      const dur = res.endSlot - res.startSlot;
+      block.innerHTML = dur >= 2
+        ? `<div class="rb-team">${team ? team.name : res.team}</div>
+           <div class="rb-time">${slotToTime(res.startSlot)} – ${slotToTime(res.endSlot)}</div>
+           ${res.notes && dur >= 3 ? `<div class="rb-notes">${res.notes}</div>` : ''}`
+        : `<div class="rb-team" style="font-size:10px">${team ? team.name : res.team}</div>`;
+
+      block.onclick = e => { e.stopPropagation(); openViewModal(res.id); };
+      body.appendChild(block);
+    });
+
+    col.appendChild(body);
+    grid.appendChild(col);
+  });
+}
+
+function renderCurrentTimeLine() {
+  document.querySelectorAll('.now-line').forEach(e => e.remove());
+  if (!isToday(S.currentDate)) return;
+
+  const now = new Date();
+  const mins = now.getHours() * 60 + now.getMinutes();
+  const top  = (mins / 30) * SLOT_H;
+
+  WORKSTATIONS.forEach(ws => {
+    const body = document.querySelector(`.ws-col[data-ws="${ws.id}"] .ws-body`);
+    if (!body) return;
+    const line = document.createElement('div');
+    line.className = 'now-line';
+    line.style.top = top + 'px';
+    body.appendChild(line);
+  });
+}
+
+function renderLegend() {
+  const el = document.getElementById('legend');
+  el.innerHTML = TEAMS.map(t =>
+    `<span class="legend-item">
+       <span class="legend-chip" style="background:${t.color}"></span>
+       ${t.name}
+     </span>`
+  ).join('');
+}
+
+// ═══════════════════════════════════════════════════════════
+//  ⑦ MODAL — NEW / EDIT RESERVATION
+// ═══════════════════════════════════════════════════════════
+
+function buildFormOptions() {
+  // Teams
+  const tSel = document.getElementById('fTeam');
+  tSel.innerHTML = '<option value="">— Select team —</option>'
+    + TEAMS.map(t => `<option value="${t.id}">${t.name}</option>`).join('');
+
+  // Workstations
+  const wSel = document.getElementById('fWS');
+  wSel.innerHTML = '<option value="">— Select console —</option>'
+    + WORKSTATIONS.map(w => `<option value="${w.id}">${w.name}</option>`).join('');
+
+  // Start times
+  const sSel = document.getElementById('fStart');
+  let opts = '';
+  for (let i = 0; i < 48; i++) opts += `<option value="${i}">${slotToTime(i)}</option>`;
+  sSel.innerHTML = opts;
+
+  // End times (1 slot after first valid start → 24:00)
+  const eSel = document.getElementById('fEnd');
+  let eopts = '';
+  for (let i = 1; i <= 48; i++) eopts += `<option value="${i}">${slotToTime(i)}</option>`;
+  eSel.innerHTML = eopts;
+}
+
+function openNewModal(wsId, slot) {
+  S.editingId = null;
+  buildFormOptions();
+
+  const now = new Date();
+  const defaultSlot = slot !== undefined ? slot : timeToSlot(now.toTimeString().slice(0, 5));
+
+  document.getElementById('resModalTitle').textContent = 'New Reservation';
+  document.getElementById('resBtnDelete').style.display = 'none';
+  document.getElementById('resBtnSave').textContent = 'Save Reservation';
+  document.getElementById('resError').style.display = 'none';
+  document.getElementById('fNotes').value = '';
+  document.getElementById('fDate').value = currentDateKey();
+  document.getElementById('fWS').value = wsId || (WORKSTATIONS[0] ? WORKSTATIONS[0].id : '');
+  document.getElementById('fStart').value = defaultSlot;
+  document.getElementById('fEnd').value = Math.min(defaultSlot + 2, 48);
+
+  const saved = getMyTeam();
+  if (saved) document.getElementById('fTeam').value = saved;
+
+  updateTeamHint();
+  document.getElementById('resOverlay').style.display = 'flex';
+}
+
+function openEditModal(id) {
+  const res = S.reservations.find(r => r.id === id);
+  if (!res) return;
+
+  const canEdit = S.isAdmin || res.team === getMyTeam();
+  if (!canEdit) { toast('You can only edit your own team\'s reservations', 'error'); return; }
+
+  S.editingId = id;
+  buildFormOptions();
+
+  document.getElementById('resModalTitle').textContent = 'Edit Reservation';
+  document.getElementById('resBtnDelete').style.display = 'inline-flex';
+  document.getElementById('resBtnSave').textContent = 'Update Reservation';
+  document.getElementById('resError').style.display = 'none';
+  document.getElementById('fTeam').value = res.team;
+  document.getElementById('fWS').value = res.workstation;
+  document.getElementById('fDate').value = res.date;
+  document.getElementById('fStart').value = res.startSlot;
+  document.getElementById('fEnd').value = res.endSlot;
+  document.getElementById('fNotes').value = res.notes || '';
+
+  updateTeamHint();
+  closeModal('viewOverlay');
+  document.getElementById('resOverlay').style.display = 'flex';
+}
+
+function updateTeamHint() {
+  const hint = document.getElementById('teamHint');
+  const t = document.getElementById('fTeam').value;
+  if (t) {
+    const team = TEAMS.find(x => x.id === t);
+    hint.innerHTML = `<span class="team-swatch" style="background:${team?.color}"></span>Booking as <strong>${team?.name}</strong> — your team is remembered for this session.`;
+    hint.style.display = 'block';
+  } else {
+    hint.style.display = 'none';
+  }
+}
+document.getElementById('fTeam')?.addEventListener('change', updateTeamHint);
+
+async function saveReservation() {
+  const team  = document.getElementById('fTeam').value;
+  const ws    = parseInt(document.getElementById('fWS').value);
+  const date  = document.getElementById('fDate').value;
+  const start = parseInt(document.getElementById('fStart').value);
+  const end   = parseInt(document.getElementById('fEnd').value);
+  const notes = document.getElementById('fNotes').value.trim();
+  const errEl = document.getElementById('resError');
+
+  const err = (msg) => { errEl.textContent = msg; errEl.style.display = 'block'; };
+
+  if (!team)  { err('Please select your team.'); return; }
+  if (!ws)    { err('Please select a console.'); return; }
+  if (!date)  { err('Please select a date.'); return; }
+  if (end <= start) { err('End time must be after start time.'); return; }
+  if (hasConflict(date, ws, start, end, S.editingId)) {
+    err('⚠ This time slot conflicts with an existing reservation on that console.'); return;
+  }
+
+  errEl.style.display = 'none';
+
+  // Remember team
+  setMyTeam(team);
+
+  const btn = document.getElementById('resBtnSave');
+  btn.textContent = 'Saving…';
+  btn.disabled = true;
+
+  try {
+    if (S.editingId) {
+      const idx = S.reservations.findIndex(r => r.id === S.editingId);
+      if (idx !== -1) {
+        S.reservations[idx] = { ...S.reservations[idx], team, workstation: ws, date, startSlot: start, endSlot: end, notes };
+        if (CONFIG.storageMode === 'sharepoint') await spUpdate(S.reservations[idx]);
+      }
+      toast('Reservation updated ✓', 'success');
+    } else {
+      const newRes = { id: uid(), team, workstation: ws, date, startSlot: start, endSlot: end, notes, createdBy: team, createdAt: new Date().toISOString() };
+      if (CONFIG.storageMode === 'sharepoint') await spCreate(newRes);
+      S.reservations.push(newRes);
+      toast('Reservation saved ✓', 'success');
+    }
+    persistReservations();
+    closeModal('resOverlay');
+    render();
+  } catch (e) {
+    err('Save failed — ' + (e.message || 'unknown error'));
+  } finally {
+    btn.textContent = S.editingId ? 'Update Reservation' : 'Save Reservation';
+    btn.disabled = false;
+  }
+}
+
+async function deleteReservation() {
+  if (!S.editingId) return;
+  const res = S.reservations.find(r => r.id === S.editingId);
+  if (!res) return;
+
+  const canDel = S.isAdmin || res.team === getMyTeam();
+  if (!canDel) { toast('You can only delete your own reservations', 'error'); return; }
+  if (!confirm('Delete this reservation?')) return;
+
+  try {
+    if (CONFIG.storageMode === 'sharepoint') await spDelete(res.id);
+    S.reservations = S.reservations.filter(r => r.id !== S.editingId);
+    persistReservations();
+    closeModal('resOverlay');
+    closeModal('viewOverlay');
+    render();
+    toast('Reservation deleted', 'success');
+  } catch (e) {
+    toast('Delete failed — ' + e.message, 'error');
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+//  ⑧ VIEW MODAL
+// ═══════════════════════════════════════════════════════════
+
+function openViewModal(id) {
+  const res = S.reservations.find(r => r.id === id);
+  if (!res) return;
+  S.viewingId = id;
+
+  const team = TEAMS.find(t => t.id === res.team);
+  const ws   = WORKSTATIONS.find(w => w.id === res.workstation);
+  const canEdit = S.isAdmin || res.team === getMyTeam();
+
+  document.getElementById('viewDetail').innerHTML = `
+    <div class="res-detail">
+      <div class="rd-row"><span class="rd-label">Team</span>
+        <span class="rd-value">
+          <span class="team-swatch" style="background:${team?.color}"></span>
+          ${team?.name || res.team}
+        </span>
+      </div>
+      <div class="rd-row"><span class="rd-label">Console</span><span class="rd-value">${ws?.name || res.workstation}</span></div>
+      <div class="rd-row"><span class="rd-label">Date</span><span class="rd-value">${res.date}</span></div>
+      <div class="rd-row"><span class="rd-label">Time</span><span class="rd-value">${slotToTime(res.startSlot)} – ${slotToTime(res.endSlot)}</span></div>
+      <div class="rd-row"><span class="rd-label">Duration</span><span class="rd-value">${((res.endSlot - res.startSlot) * 30)} minutes</span></div>
+      ${res.notes ? `<div class="rd-row"><span class="rd-label">Notes</span><span class="rd-value">${res.notes}</span></div>` : ''}
+    </div>
+  `;
+
+  document.getElementById('viewBtnEdit').style.display   = canEdit ? 'inline-flex' : 'none';
+  document.getElementById('viewBtnDelete').style.display = canEdit ? 'inline-flex' : 'none';
+  document.getElementById('viewOverlay').style.display = 'flex';
+}
+
+function editFromView() {
+  if (S.viewingId) openEditModal(S.viewingId);
+}
+
+async function deleteFromView() {
+  if (!S.viewingId) return;
+  const res = S.reservations.find(r => r.id === S.viewingId);
+  if (!res) return;
+
+  const canDel = S.isAdmin || res.team === getMyTeam();
+  if (!canDel) { toast('You can only delete your own reservations', 'error'); return; }
+  if (!confirm('Delete this reservation?')) return;
+
+  try {
+    if (CONFIG.storageMode === 'sharepoint') await spDelete(res.id);
+    S.reservations = S.reservations.filter(r => r.id !== S.viewingId);
+    persistReservations();
+    closeModal('viewOverlay');
+    render();
+    toast('Reservation deleted', 'success');
+  } catch (e) {
+    toast('Delete failed — ' + e.message, 'error');
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+//  ⑨ ADMIN
+// ═══════════════════════════════════════════════════════════
+
+function handleAdminToggle() {
+  if (S.isAdmin) {
+    S.isAdmin = false;
+    render();
+    toast('Admin mode off');
+  } else {
+    document.getElementById('adminPinInput').value = '';
+    document.getElementById('adminError').style.display = 'none';
+    document.getElementById('adminOverlay').style.display = 'flex';
+    setTimeout(() => document.getElementById('adminPinInput').focus(), 50);
+  }
+}
+
+function submitAdminPin() {
+  const pin = document.getElementById('adminPinInput').value;
+  if (pin === CONFIG.adminPin) {
+    S.isAdmin = true;
+    closeModal('adminOverlay');
+    render();
+    toast('Admin mode active', 'success');
+  } else {
+    const errEl = document.getElementById('adminError');
+    errEl.textContent = 'Incorrect PIN. Try again.';
+    errEl.style.display = 'block';
+    document.getElementById('adminPinInput').value = '';
+    document.getElementById('adminPinInput').focus();
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+//  ⑩ NAVIGATION
+// ═══════════════════════════════════════════════════════════
+
+function changeDay(delta) {
+  S.currentDate = new Date(S.currentDate);
+  S.currentDate.setDate(S.currentDate.getDate() + delta);
+  render();
+}
+
+function goToday() {
+  S.currentDate = new Date();
+  render();
+  scrollToNow();
+}
+
+function scrollToNow() {
+  const now = new Date();
+  const mins = now.getHours() * 60 + now.getMinutes();
+  const top  = (mins / 30) * SLOT_H;
+  const scrollEl = document.getElementById('scheduleScroll');
+  scrollEl.scrollTo({ top: Math.max(0, top - 200), behavior: 'smooth' });
+}
+
+// ═══════════════════════════════════════════════════════════
+//  ⑪ EXPORT
+// ═══════════════════════════════════════════════════════════
+
+function exportCSV() {
+  const dk = currentDateKey();
+  const rows = [['Date', 'Team', 'Console', 'Start', 'End', 'Duration (min)', 'Notes', 'Created By']];
+
+  S.reservations
+    .filter(r => r.date === dk)
+    .sort((a, b) => a.startSlot - b.startSlot || a.workstation - b.workstation)
+    .forEach(r => {
+      const team = TEAMS.find(t => t.id === r.team);
+      const ws   = WORKSTATIONS.find(w => w.id === r.workstation);
+      rows.push([
+        r.date,
+        team?.name || r.team,
+        ws?.name   || r.workstation,
+        slotToTime(r.startSlot),
+        slotToTime(r.endSlot),
+        (r.endSlot - r.startSlot) * 30,
+        r.notes || '',
+        r.createdBy || '',
+      ]);
+    });
+
+  const csv = rows.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `roc-schedule-${dk}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  toast('CSV exported', 'success');
+}
+
+// ═══════════════════════════════════════════════════════════
+//  ⑫ TEAM MEMORY
+// ═══════════════════════════════════════════════════════════
+
+function getMyTeam()    { return sessionStorage.getItem('roc_myteam') || ''; }
+function setMyTeam(t)   { sessionStorage.setItem('roc_myteam', t); }
+
+// ═══════════════════════════════════════════════════════════
+//  ⑬ UTILITY
+// ═══════════════════════════════════════════════════════════
+
+function closeModal(id) {
+  document.getElementById(id).style.display = 'none';
+  S.editingId  = null;
+}
+
+function overlayClick(e, id) {
+  if (e.target.id === id) closeModal(id);
+}
+
+// Toast notification
+let _toastTimer;
+function toast(msg, type = '') {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = 'toast show ' + type;
+  clearTimeout(_toastTimer);
+  _toastTimer = setTimeout(() => { el.className = 'toast'; }, 3200);
+}
+
+// ═══════════════════════════════════════════════════════════
+//  ⑭ INIT
+// ═══════════════════════════════════════════════════════════
+
+async function init() {
+  buildFormOptions();
+  renderLegend();
+  await loadReservations();
+  render();
+
+  // Refresh current-time line every 60 s
+  setInterval(renderCurrentTimeLine, 60_000);
+
+  // Auto-scroll to current time on load (if viewing today)
+  if (isToday(S.currentDate)) {
+    setTimeout(scrollToNow, 300);
+  }
+
+  // Keyboard shortcuts
+  document.addEventListener('keydown', e => {
+    if (document.querySelector('.overlay[style*="flex"]')) return; // modal open
+    if (e.key === 'ArrowLeft')  changeDay(-1);
+    if (e.key === 'ArrowRight') changeDay(1);
+    if (e.key === 't' || e.key === 'T') goToday();
+    if (e.key === 'n' || e.key === 'N') openNewModal();
+  });
+}
+
+init();
+</script>
+
+<!--
+═══════════════════════════════════════════════════════════════
+  DEPLOYMENT QUICK-REFERENCE
+═══════════════════════════════════════════════════════════════
+
+  A. TEAMS TAB  ─────────────────────────────────────────────
+     1. Host this file on any web server (SharePoint, Azure
+        Static Web Apps, IIS, etc.)
+     2. In Teams: + Add tab → Website → paste the URL
+     3. Pin the tab to the channel so the whole team sees it
+
+  B. SHAREPOINT  ────────────────────────────────────────────
+     1. Upload this file to a SharePoint Document Library
+     2. Create a SharePoint List named 'ROCSchedule' with:
+          Team            (Single line of text)
+          Workstation     (Number)
+          ResDate         (Single line of text, YYYY-MM-DD)
+          StartSlot       (Number)
+          EndSlot         (Number)
+          Notes           (Multiple lines of text)
+          CreatedByTeam   (Single line of text)
+     3. Set  CONFIG.storageMode = 'sharepoint'
+            CONFIG.sharePointSiteUrl = 'https://...'
+     4. Add to a SharePoint modern page via an Embed web part
+
+  C. ADMIN PIN  ──────────────────────────────────────────────
+     Change CONFIG.adminPin before deploying.
+
+  D. ADDING TEAMS / WORKSTATIONS  ────────────────────────────
+     Edit the TEAMS and WORKSTATIONS arrays at the top of
+     the <script> block — no other changes needed.
+
+  E. FIELD MACHINE SCHEDULING  ──────────────────────────────
+     This scheduler is designed to extend to physical machines.
+     Replace WORKSTATIONS with machine IDs / GPS assets and
+     adapt TEAMS to include operator crews.  The conflict-
+     detection, storage, and UI layers remain identical.
+
+═══════════════════════════════════════════════════════════════
+-->
+</body>
+</html>
